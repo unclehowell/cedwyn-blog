@@ -70,7 +70,7 @@ const rfc822 = d => new Date(d).toUTCString();
 function postHtml(p) {
   const body = (p.body || []).map(t => '<p>' + esc(t) + '</p>').join('');
   if (p.source && p.source.indexOf('/garden-store/p/') === 0) {
-    return body + '<p class="bl-shop"><a href="' + esc(srcUrl(p).replace('https://cedwyn.bucklerfamily.estate', '')) + '">View this plant in the Garden Store →</a><small>Garden City takes the order, payment and delivery.</small></p>';
+    return body + '<p class="bl-shop"><a href="' + esc(srcUrl(p)) + '">View this plant in the Garden Store →</a><small>Garden City takes the order, payment and delivery.</small></p>';
   }
   return body + '<p><a href="' + esc(srcUrl(p)) + '">Read the record on Cedwyn: ' + esc(srcUrl(p).replace('https://', '')) + '</a></p>';
 }
@@ -120,9 +120,7 @@ function postMain(p) {
   const artwork = p.artwork && p.artwork.image
     ? `<figure class="bl-artwork"><img src="${esc(p.artwork.image)}" alt="${esc(p.artwork.alt || p.artwork.title || 'Garden Gallery painting')}" loading="eager"><figcaption><a href="/nft-art/">Garden Gallery · ${esc(p.artwork.title || p.artwork.id)} (${esc(p.artwork.id)})</a></figcaption></figure>`
     : '';
-  const supplierPhoto = p.image
-    ? `<img class="bl-plant-photo" src="${esc(p.image.replace(ORIGIN, ''))}" alt="${esc(p.title)}" loading="lazy">`
-    : '';
+  const supplierPhoto = `<img class="${p.image ? 'bl-plant-photo' : ''}" src="${esc((p.image || DEFAULT_IMG).replace(ORIGIN, ''))}" alt="${esc(p.title)}" loading="lazy">`;
   return `<article class="bl-post"><p class="bl-date"><time datetime="${esc(p.date)}">${new Date(p.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' })}</time></p><h1>${esc(p.title)}</h1>${artwork}${supplierPhoto}<p class="bl-sum">${esc(p.summary)}</p>${postHtml(p).replace(/https:\/\/cedwyn\.bucklerfamily\.estate(?=\/)/g, '')}${digestBox('post')}<p class="bl-cta" data-cw-noclamp><a href="/ebooks/?utm_source=blog&utm_medium=post&utm_campaign=cta">E-books from the records · first editions free →</a></p><p class="bl-back"><a href="/blog/">← Blog</a></p></article>`;
 }
 // Share cards site-wide (30 Oct 2026): every share preview reads 'Williams-Bucklers, Ty Mawr, Cedwyn – <webapp>' with the webapp's card
