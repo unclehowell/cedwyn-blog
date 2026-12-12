@@ -65,7 +65,8 @@ async function allPosts(env) {
 }
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const postUrl = p => BLOG + 'p/' + p.slug + '/';
-const srcUrl = p => ORIGIN + p.source;
+const APEX = 'https://bucklerfamily.estate';
+const srcUrl = p => APEX + p.source;
 const rfc822 = d => new Date(d).toUTCString();
 function postHtml(p) {
   return (p.body || []).map(t => '<p>' + esc(t) + '</p>').join('') +
