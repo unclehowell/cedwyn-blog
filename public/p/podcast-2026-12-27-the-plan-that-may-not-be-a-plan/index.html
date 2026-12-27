@@ -94,7 +94,7 @@ document.querySelectorAll('[data-lang]').forEach(s=>s.hidden=s.dataset.lang!==l)
 document.documentElement.lang=l==='cy'?'cy':l==='es'?'es':'en-GB';
 try{localStorage.setItem('ghf_lang',l);document.cookie='ghf_lang='+l+';path=/;max-age=31536000'}catch(e){}
 const a=document.querySelector('[data-lang="'+l+'"] audio');
-if(a&&!a.src){a.dataset.loading='1';fetch(a.dataset.audio).then(r=>r.text()).then(t=>{
+if(a&&!a.src){a.dataset.loading='1';(async()=>{let t='';for(let i=0;;i++){const r=await fetch(a.dataset.audio+'.part'+i);if(!r.ok)break;t+=await r.text();}return t;})().then(t=>{
 const bin=atob(t.replace(/\s/g,''));const bytes=new Uint8Array(bin.length);
 for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
 a.src=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}));});}}
