@@ -1,0 +1,91 @@
+<!-- Blog summary strip + dashboard modal.
+     Counts are counted at load from data/slice.json and data/posts.json
+     (both generated, never hand-typed). The slice is cached on the
+     visitor's device after first visit, so the page still answers
+     when the main site is down. If neither network nor cache answers,
+     the strip says so plainly instead of showing stale numbers. -->
+<section id="blog-strip" aria-label="Blog at a glance">
+  <p id="blog-strip-line">Counting the posts…</p>
+  <button id="blog-dash-open" type="button" aria-haspopup="dialog"
+          title="Blog dashboard">▦</button>
+</section>
+<dialog id="blog-dash" aria-label="Cedwyn Blog Dashboard">
+  <h2>Cedwyn Blog Dashboard</h2>
+  <div id="blog-dash-body">Counting…</div>
+  <p class="meta">Mirror (works when the main site is down):
+    <a href="https://unclehowell.github.io/cedwyn-blog/public/">unclehowell.github.io/cedwyn-blog</a></p>
+  <button id="blog-dash-close" type="button">Close</button>
+</dialog>
+<script>
+(function () {
+  var CACHE_KEY = "cedwyn-blog-slice-v1";
+  function loadJSON(url, cacheKey) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (doc) {
+      try { localStorage.setItem(cacheKey, JSON.stringify(doc)); } catch (e) {}
+      return { doc: doc, cached: false };
+    }).catch(function () {
+      try {
+        var hit = localStorage.getItem(cacheKey);
+        if (hit) return { doc: JSON.parse(hit), cached: true };
+      } catch (e) {}
+      return { doc: null, cached: false };
+    });
+  }
+  function century(year) {
+    if (!year) return "Undated";
+    var c = Math.floor((year - 1) / 100) + 1;
+    var s = c % 10 === 1 && c % 100 !== 11 ? "st"
+          : c % 10 === 2 && c % 100 !== 12 ? "nd"
+          : c % 10 === 3 && c % 100 !== 13 ? "rd" : "th";
+    return c + s + " century";
+  }
+  Promise.all([
+    loadJSON("data/posts.json", CACHE_KEY + "-posts"),
+    loadJSON("data/slice.json", CACHE_KEY + "-slice")
+  ]).then(function (res) {
+    var posts = res[0].doc, slice = res[1].doc;
+    var line = document.getElementById("blog-strip-line");
+    var body = document.getElementById("blog-dash-body");
+    if (!posts) {
+      line.textContent = "Post counts unavailable just now — the posts below still work.";
+      body.textContent = "Counts unavailable: no network copy and no saved copy on this device.";
+      return;
+    }
+    var list = posts.posts || [];
+    var byKind = {}, byCentury = {}, newest = "";
+    list.forEach(function (p) {
+      byKind[p.kind] = (byKind[p.kind] || 0) + 1;
+      var y = p.covers_year || (p.date ? +p.date.slice(0, 4) : 0);
+      byCentury[century(y)] = (byCentury[century(y)] || 0) + 1;
+      if (p.date > newest) newest = p.date;
+    });
+    var staleDays = newest
+      ? Math.floor((Date.now() - Date.parse(newest)) / 86400000) : null;
+    line.textContent = list.length + " posts · newest " + newest +
+      (staleDays > 10 ? " · nothing new for " + staleDays + " days" : "") +
+      (res[0].cached ? " · saved copy on this device" : "");
+    function rows(obj) {
+      return Object.keys(obj).sort().map(function (k) {
+        return "<li>" + k + ": <strong>" + obj[k] + "</strong></li>";
+      }).join("");
+    }
+    body.innerHTML =
+      "<p>As at " + (posts.generated || newest) + ".</p>" +
+      "<h3>By kind</h3><ul>" + rows(byKind) + "</ul>" +
+      "<h3>By century covered</h3><ul>" + rows(byCentury) + "</ul>" +
+      (slice
+        ? "<p>Evidence records held in this webapp's own slice: <strong>" +
+          slice.held + " of " + slice.cited + " cited</strong>" +
+          (slice.missing && slice.missing.length
+            ? " · missing from the centre: " + slice.missing.join(", ") : "") +
+          ".</p>"
+        : "<p>Evidence slice unavailable just now.</p>");
+  });
+  var dlg = document.getElementById("blog-dash");
+  document.getElementById("blog-dash-open").addEventListener("click", function () { dlg.showModal(); });
+  document.getElementById("blog-dash-close").addEventListener("click", function () { dlg.close(); });
+})();
+</script>
