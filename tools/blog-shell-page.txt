@@ -1,0 +1,20 @@
+const FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23141812'/%3E%3Cpath d='M12 40 L32 16 L52 40 Z' fill='%23d8b45a'/%3E%3Crect x='22' y='38' width='20' height='12' fill='%23f2efe4'/%3E%3C/svg%3E";
+const GAUGE_CSS = '.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}.gauge{background:var(--panel,#0d0d0d);border:1px solid var(--line,rgba(255,255,255,.16));border-radius:14px;padding:16px;text-align:left;color:var(--ink,#fff)}.gauge .n{display:block;font-size:38px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.gauge .q{color:var(--muted,#a3a3a3);margin-top:6px;font-size:14px}.gauge .bar{display:block;height:8px;background:#0b100c;border-radius:99px;margin-top:10px;overflow:hidden;padding:0;border:0}.gauge .bar i{display:block;height:100%;background:#d8b45a}.gauge .bar i.info{background:#8fb8d8}';
+function fixLinks(html) { return html.replace(/\b(href|src)="\/(?!\/)(?!blog(?:\/|"|#|\?))/g, '$1="' + APEX + '/'); }
+const SLOTNAV_FIXED = fixLinks(SLOTNAV), GHF_FIXED = fixLinks(GHF_FOOT), TAIL_FIXED = fixLinks(TAIL_HTML);
+const SITE_BAR = '<div class="bar"><a href="' + APEX + '/">Cedwyn Estate</a><span class="stop">36 of 59</span><nav><a href="' + APEX + '/whattheydontsay/">&lsaquo; previous</a><a href="' + APEX + '/hubspot/">next &rsaquo;</a><a href="/blog/">Home</a></nav></div>';
+function gauges(posts) {
+  const n = posts.length, first = posts[0] || { date: new Date().toISOString() };
+  const year = String(first.date).slice(0, 4);
+  const inYear = posts.filter(p => String(p.date).slice(0, 4) === year).length;
+  const pct = n ? Math.max(6, Math.round(inYear / n * 100)) : 6;
+  const day = new Date(first.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' });
+  return '<section class="gauges" aria-label="Blog at a glance"><div class="gauge"><span class="n">' + n + '</span><div class="q">posts in the feed</div><div class="bar"><i style="width:100%"></i></div></div><div class="gauge"><span class="n">' + inYear + '</span><div class="q">posted in ' + year + '</div><div class="bar"><i class="info" style="width:' + pct + '%"></i></div></div><div class="gauge"><span class="n">' + day + '</span><div class="q">date of the newest post</div><div class="bar"><i style="width:100%"></i></div></div><div class="gauge"><span class="n">3</span><div class="q">feeds: RSS · Atom · JSON Feed</div><div class="bar"><i style="width:100%"></i></div></div></section>';
+}
+function page(meta, main, opts) {
+  opts = opts || {};
+  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000"><script src="${APEX}/_cedwyn/runtime.js?v=18" data-theme="blog"></script>${head(meta)}<link rel="icon" href="${FAVICON}"><style>${BASE_CSS}${GAUGE_CSS}${CSS}</style><script src="${APEX}/_cedwyn/agent-tools.js" defer data-agent-footer="webmcp"></script><script src="${APEX}/_cedwyn/clamp.js?v=4" defer></script><script src="${APEX}/_cedwyn/wiki.js?v=1" defer></script><script src="${APEX}/_cedwyn/glossary-modal.js?v=1.0.0" defer></script><script src="${APEX}/_cedwyn/ghf/ghf-boot.js?v=2.1.31"></script></head><body>${SLOTNAV_FIXED}<div class="wrap">${SITE_BAR}<header class="head"><p class="kick">${esc(opts.kick || 'The record, week by week')}</p><h1>${esc(opts.h1 || 'Blog')}</h1><p class="lede">${esc(opts.lede || SITE_DESC)}</p></header>${opts.gauges || ''}<main id="blog-main" class="bl-main">${main}</main><footer class="foot"><p>Cedwyn · Great House Farm (Tŷ Mawr), Llandough</p><p><a href="${APEX}/ebooks/">E-books</a> · <a href="${APEX}/subscribe/">New records by email</a></p></footer></div>${GHF_FIXED}${TAIL_FIXED}</body></html>`;
+}
+function render(meta, main, opts) {
+  return new Response(page(meta, main, opts), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } };
+}
