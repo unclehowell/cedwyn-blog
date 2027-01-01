@@ -15,9 +15,25 @@ jobs:
         with: { ref: draft/worker-v1.10.2-replacement, fetch-depth: 1 }
       - name: Fetch live production blog page for the standard chrome
         run: curl -sS -m 30 https://cedwyn-274.pages.dev/blog/ -o /tmp/live.html
-      - name: Repair page template text and apply shell fix
+      - name: Repair page template text, rewrite render script, apply shell fix
         run: |
           sed -i "s/' } };/' } });/" tools/blog-shell-page.txt
+          cat > tools/render_preview.mjs <<'EOF'
+          import fs from 'node:fs';
+          import crypto from 'node:crypto';
+          const data = fs.readFileSync('worker/data.js','utf8').replace(/^export /gm,'');
+          const shell = fs.readFileSync('worker/shell.js','utf8').replace(/^export const /gm,'const ');
+          const idx = fs.readFileSync('worker/index.js','utf8').replace(/^import .*$/gm,'');
+          const out = 'audits/pr27-preview';
+          fs.rmSync(out,{recursive:true,force:true});
+          const files=[['/blog/','index.html'],['/blog/feed.json','feed.json'],['/blog/p/1824-the-first-record-that-names-the-house/','p/1824-the-first-record-that-names-the-house/index.html']];
+          for(const [f0,f] of files){const d=out+'/'+f.split('/').slice(0,-1).join('/'); if(!fs.existsSync(d))fs.mkdirSync(d,{recursive:true});}
+          const b='_b_'+Date.now()+'.mjs';
+          fs.writeFileSync(b,data+'\n'+shell+'\n'+idx);
+          const w=(await import('./../'+b)).default;
+          for(const [p,f] of files){const r=await w.fetch(new Request('https://cedwyn-274.pages.dev'+p),{},{waitUntil(){}});const t=await r.text();fs.writeFileSync(out+'/'+f,t);console.log(p,r.status,r.headers.get('content-type'),Buffer.byteLength(t),crypto.createHash('sha256').update(t).digest('hex').slice(0,32));}
+          fs.rmSync(b,{force:true});
+          EOF
           node tools/apply-blog-shell.mjs /tmp/live.html
       - name: Check syntax and render preview artifacts
         run: |
@@ -32,7 +48,7 @@ jobs:
           grep -q 'class="gauges"' audits/pr27-preview/index.html
       - name: Commit when changed
         run: |
-          git add worker/index.js worker/data.js worker/shell.js audits/pr27-preview tools/blog-shell-page.txt
+          git add worker/index.js worker/data.js worker/shell.js audits/pr27-preview tools/blog-shell-page.txt tools/render_preview.mjs
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git -c user.name="Freebuff-blog" -c user.email="actions@users.noreply.github.com" commit -q -m "worker: standard bucklerfamily.estate shell, gauges, valid images; PR #27 preview artifacts"
           git push origin HEAD:draft/worker-v1.10.2-replacement
