@@ -7,7 +7,7 @@ permissions:
 jobs:
   patch:
     runs-on: ubuntu-latest
-    if: github.event.head_commit.message != 'tmp-pr27: remove temp workflow'
+    if: "!contains(github.event.head_commit.message, 'remove temp workflow')"
     steps:
       - uses: actions/checkout@v4
         with: { ref: draft/worker-v1.10.2-replacement, fetch-depth: 1 }
