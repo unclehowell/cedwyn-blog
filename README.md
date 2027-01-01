@@ -5,7 +5,7 @@ Blog webapp for cedwyn.bucklerfamily.estate (split from unclehowell/cedwyn blog)
 ## Current state
 - Staged release: v1.10.2. Draft PR #27 replaces stale PR #12 from `main`.
 - Post `og:image` and `twitter:image` use the post image (`p.image || DEFAULT_IMG`), like JSON-LD and the render image. Index and non-post pages keep the `SHARE_IMG` card. Owner-directed, 1 Jan 2027.
-- Preview status: no preview deployed. A separate preview Worker is blocked by the Cloudflare Workers Free limit of 100 Workers per account (1 Jan 2027). No merge, deploy, publish, email or payment has been done.
+- Preview status: non-production Pages preview for PR #27 at https://bcb854a6.cedwyn-274.pages.dev/blog/ (project `cedwyn`, environment preview, deployment `bcb854a6-885c-45a1-b349-b8113e554644`, branch `draft/worker-v1.10.2-replacement` set). Standard bucklerfamily.estate header/gauges/footer; all 11 image URLs return 200; checked at 1280 px and 390 px. Rollback: delete preview deployment `bcb854a6-885c-45a1-b349-b8113e554644`. No merge, deploy (production), publish, email or payment has been done.
 - Dead-link and mirror fix proposal: issue #22 comment 8283277011.
 
 ## Release SOP (rigid)

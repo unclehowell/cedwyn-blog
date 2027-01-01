@@ -30,21 +30,26 @@ Rigid SOP for agents on this repo. Change only when the owner says so.
 - Branch: `draft/worker-v1.10.2-replacement`, base `main`.
 - Code: `worker/index.js` v1.10.1 and v1.10.2 changes, plus the owner-directed `og:image` change. Version in `section.json`: `1.10.2`.
 - Post pages use the post image (`p.image || DEFAULT_IMG`) for `og:image` and `twitter:image`, like JSON-LD and the render image. Index and non-post pages keep the `SHARE_IMG` card. Owner-directed, 1 Jan 2027.
-- No merge, deploy, publish, email, payment or preview has been done.
+- No merge, publish, email or payment has been done. The non-production Pages preview in 'Preview status' exists for owner review only.
 - Dead-link and mirror fixes go into PR #27 only if they are in scope. The fix proposal is on issue #22 (comment 8283277011).
 
 ## Preview status
-- No Cloudflare preview is deployed for PR #27. On 1 Jan 2027 ~14:26 UTC the Cloudflare API refused to create `cedwyn-blog-pr27-preview` with error 10037: Workers Free limit of 100 Workers per account. No Worker was created, changed or deleted.
-- A version preview on the production `cedwyn-blog` worker was not used. Its workers.dev subdomain and previews are disabled, and enabling them changes production config without owner approval.
-- To unblock: free one preview Worker slot, approve a version preview on the production worker, or upgrade the account.
-- Required before deploy: Cloudflare preview in PR #27, given to the owner, then the one approval bundle.
+- Non-production Pages preview for PR #27 (owner-directed, 1 Jan 2027): https://bcb854a6.cedwyn-274.pages.dev/blog/
+- Deployment ID: `bcb854a6-885c-45a1-b349-b8113e554644` (short `bcb854a6`), project `cedwyn` (`cedwyn-274.pages.dev`), environment `preview`, branch `draft/worker-v1.10.2-replacement` (branch parameter set), commit `7753ae6`. Created 1 Jan 2027 18:03:49 UTC.
+- The preview serves `audits/pr27-preview/*` from the PR branch commit `7753ae68460afad7e20755445ecb298e1d685605` through a preview-only `_worker.js` (Direct Upload, `x-robots-tag: noindex`). The 39 KB rendered page was too large for inline asset upload, so the preview worker reads the committed raw artifacts. No production asset or worker changed.
+- Standard shell: top `ghf-ui` bar, navigation shell markup (`cw-slotnav`, hidden on desktop), `header.head`, `.gauges` with `.gauge .n/.q/.bar i` bars, `main#blog-main`, `footer.foot`, ghf agent footer. All image and script URLs are absolute on `https://bucklerfamily.estate` (200 direct, no 302).
+- Images fixed (previously 404 or 302): post 1 hero -> `/nft-art/art/nfa-0041-t.webp`; 1974 -> `/ebooks/covers/great-house-farm-wiki-0.2.1.jpg`; 46 records -> `/ebooks/covers/words-on-the-record-0.1.0.jpg`; courts -> `/nft-art/art/nfa-0016-t.webp`; wayback -> `/nft-art/art/nfa-0018-t.webp`; 1000 cuts -> `/nft-art/art/nfa-0022-t.webp`. Default/share `og:image` -> `https://bucklerfamily.estate/_cedwyn/og/share-blog-c584deb6.jpg`; favicon data-URI + `/favicon.ico`; feed enclosures use `postImage(p)`.
+- Verified externally on https://bcb854a6.cedwyn-274.pages.dev/blog/: `/blog/` 200 39,449 B, `/blog/feed.json` 200 19,308 B, post `/blog/p/1824-the-first-record-that-names-the-house/` 200 36,262 B, all byte-identical to the committed artifacts; `/blog` 301 to `/blog/`; every response has `x-robots-tag: noindex`. All 11 image URLs and 19 script/asset URLs return 200.
+- Visual check at 1280 px and 390 px: header, gauges, cards, footer render; all 10 index images and 2 post images load after scroll (all `loading="lazy"`); no horizontal overflow.
+- Rollback (delete deployment): delete preview deployment `bcb854a6-885c-45a1-b349-b8113e554644` in project `cedwyn` (or `wrangler pages deployment delete bcb854a6-885c-45a1-b349-b8113e554644 --project-name cedwyn`). Also delete the superseded preview deployment `cdf13025-2160-4d12-8827-988d6e301108`.
+- Production untouched: canonical deployment `fbe2e287-7f3f-4b1c-9ff6-98f107f7608b`; Pages `/blog/` 42,421 B, Pages `/blog/feed.json` 464,847 B, live `/blog/` 44,712 B. Earlier incident (PR #27 comment 8284705009): accidental production deployment `9ec73a7a` was rolled back to `fbe2e287` and deleted.
 - The 1 Jan 2027 link check is a read-only read of live apex and mirror. It is not a preview of the PR code.
 
 ## Rollback
 - Before merge: close PR #27. Nothing live changes.
 - After merge, before deploy: open a revert PR for the merge commit and do not deploy.
 - After deploy: open a rollback PR that reverts this release in `worker/index.js`, `section.json` and `CHANGELOG.md`, get the approval bundle, merge, then redeploy the previous worker. KV writes from the v1.10.2 fallback are additive; no KV rollback.
-- Preview Worker rollback: delete the preview Worker. No preview Worker exists for PR #27 (blocked by the Workers Free limit).
+- Preview rollback: delete preview deployment `bcb854a6-885c-45a1-b349-b8113e554644` in Pages project `cedwyn`. No preview Worker exists.
 - Never force-push or rewrite branch history.
 
 ## Link check and dead-link triage
