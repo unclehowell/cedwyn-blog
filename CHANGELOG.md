@@ -8,3 +8,4 @@ All notable changes to the Cedwyn blog worker.
 - Added `looseJSON()` (v1.10.1) to recover title, summary and body when the model reply is not strict JSON. Posts that failed strict parsing are kept instead of held.
 - Post structured data and render image use the post image or the default image.
 - Kept the farm-card-image code from main.
+- Docs in the same PR: added `agent.md`, updated `README.md`, and added rollback, preview status and dead-link triage to the audit note. Version stays 1.10.2.
