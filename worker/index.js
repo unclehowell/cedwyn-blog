@@ -3,11 +3,12 @@
 // scheduled (cron): picks a Cedwyn page not yet covered, drafts a short post with Workers AI (binding AI, free tier, no key),
 // grounds and scans it, publishes to KV (BLOG) or holds it as a draft, then pings IndexNow and the WebSub hub.
 import { SEED, CANDIDATES } from './data.js';
+import { BASE_CSS, SLOTNAV, GHF_FOOT, TAIL_HTML } from './shell.js';
 const ORIGIN = 'https://cedwyn.bucklerfamily.estate';
 const BLOG = ORIGIN + '/blog/';
 const SITE_TITLE = 'Cedwyn · Great House Farm (Tŷ Mawr) blog';
 const SITE_DESC = 'Short posts on the history, heritage and records of Great House Farm (Tŷ Mawr), Llandough, each linked to its record on Cedwyn.';
-const DEFAULT_IMG = ORIGIN + '/maps/img/og.jpg';
+const DEFAULT_IMG = 'https://bucklerfamily.estate/_cedwyn/og/share-blog-c584deb6.jpg';
 
 // Farm card images (28 Dec 2026): posts without their own image get a
 // different outdoor Great House Farm painting per card (94 Garden
@@ -22,7 +23,9 @@ function farmArt(p, used) {
   if (used) { while (used.has(k)) k = (k + 1) % FARM_ART.length; used.add(k); }
   return FARM_ART[k];
 }
-function postImage(p, used) { const [img] = farmArt(p, used); return img.startsWith('http') ? img : ORIGIN + img; }
+const APEX_IMG = 'https://bucklerfamily.estate';
+function apexImg(u) { return String(u || '').replace(/^https:\/\/cedwyn\.bucklerfamily\.estate/, APEX_IMG); }
+function postImage(p, used) { const [img] = farmArt(p, used); return img.startsWith('http') ? apexImg(img) : APEX_IMG + img; }
 
 const INDEXNOW_KEY = 'fa677e0431be909a80ac62103516fbd0';
 const HUB = 'https://pubsubhubbub.appspot.com/';
@@ -91,17 +94,17 @@ function postHtml(p) {
 
 // ---------- feeds
 function rss(posts) {
-  const items = posts.map(p => `<item><title>${esc(p.title)}</title><link>${postUrl(p)}</link><guid isPermaLink="true">${postUrl(p)}</guid><pubDate>${rfc822(p.date)}</pubDate><description>${esc(p.summary)}</description><content:encoded><![CDATA[<p><img src="${esc(postImage(p))}" alt="${esc(p.title)}"/></p>${postHtml(p)}]]></content:encoded><source url="${BLOG}rss.xml">${esc(SITE_TITLE)}</source>${(p.tags || []).map(t => `<category>${esc(t)}</category>`).join('')}${p.image_bytes ? `<enclosure url="${esc(p.image)}" length="${p.image_bytes}" type="${/\.png$/i.test(p.image || '') ? 'image/png' : /\.webp$/i.test(p.image || '') ? 'image/webp' : 'image/jpeg'}"/>` : ''}<media:content url="${esc(postImage(p))}" medium="image"/></item>`).join('');
+  const items = posts.map(p => `<item><title>${esc(p.title)}</title><link>${postUrl(p)}</link><guid isPermaLink="true">${postUrl(p)}</guid><pubDate>${rfc822(p.date)}</pubDate><description>${esc(p.summary)}</description><content:encoded><![CDATA[<p><img src="${esc(postImage(p))}" alt="${esc(p.title)}"/></p>${postHtml(p)}]]></content:encoded><source url="${BLOG}rss.xml">${esc(SITE_TITLE)}</source>${(p.tags || []).map(t => `<category>${esc(t)}</category>`).join('')}${p.image_bytes ? `<enclosure url="${esc(postImage(p))}" length="${p.image_bytes}" type="${/\.png$/i.test(postImage(p)) ? 'image/png' : /\.webp$/i.test(postImage(p)) ? 'image/webp' : 'image/jpeg'}"/>` : ''}<media:content url="${esc(postImage(p))}" medium="image"/></item>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>${esc(SITE_TITLE)}</title><link>${BLOG}</link><description>${esc(SITE_DESC)}</description><language>en-gb</language><lastBuildDate>${rfc822(posts[0] ? posts[0].date : Date.now())}</lastBuildDate><atom:link href="${BLOG}rss.xml" rel="self" type="application/rss+xml"/><atom:link href="${HUB}" rel="hub"/><image><url>${DEFAULT_IMG}</url><title>${esc(SITE_TITLE)}</title><link>${BLOG}</link></image>${items}</channel></rss>`;
 }
 function atom(posts) {
-  const entries = posts.map(p => `<entry><title>${esc(p.title)}</title><id>${postUrl(p)}</id><link rel="alternate" type="text/html" href="${postUrl(p)}"/><link rel="related" type="text/html" href="${esc(srcUrl(p))}"/>${p.image_bytes ? `<link rel="enclosure" type="image/jpeg" length="${p.image_bytes}" href="${esc(p.image)}"/>` : ''}<published>${new Date(p.date).toISOString()}</published><updated>${new Date(p.updated || p.date).toISOString()}</updated><summary>${esc(p.summary)}</summary><content type="html">${esc('<p><img src="' + (postImage(p)) + '" alt=""/></p>' + postHtml(p))}</content>${(p.tags || []).map(t => `<category term="${esc(t)}"/>`).join('')}</entry>`).join('');
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en-GB"><title>${esc(SITE_TITLE)}</title><subtitle>${esc(SITE_DESC)}</subtitle><id>${BLOG}</id><link rel="self" type="application/atom+xml" href="${BLOG}atom.xml"/><link rel="alternate" type="text/html" href="${BLOG}"/><link rel="hub" href="${HUB}"/><updated>${new Date(posts[0] ? (posts[0].updated || posts[0].date) : Date.now()).toISOString()}</updated><author><name>Cedwyn editors</name><uri>${ORIGIN}/</uri></author><icon>${ORIGIN}/estate/favicon-32.png</icon><logo>${DEFAULT_IMG}</logo>${entries}</feed>`;
+  const entries = posts.map(p => `<entry><title>${esc(p.title)}</title><id>${postUrl(p)}</id><link rel="alternate" type="text/html" href="${postUrl(p)}"/><link rel="related" type="text/html" href="${esc(srcUrl(p))}"/>${p.image_bytes ? `<link rel="enclosure" type="${/\.webp$/i.test(postImage(p)) ? 'image/webp' : 'image/jpeg'}" length="${p.image_bytes}" href="${esc(postImage(p))}"/>` : ''}<published>${new Date(p.date).toISOString()}</published><updated>${new Date(p.updated || p.date).toISOString()}</updated><summary>${esc(p.summary)}</summary><content type="html">${esc('<p><img src="' + (postImage(p)) + '" alt=""/></p>' + postHtml(p))}</content>${(p.tags || []).map(t => `<category term="${esc(t)}"/>`).join('')}</entry>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en-GB"><title>${esc(SITE_TITLE)}</title><subtitle>${esc(SITE_DESC)}</subtitle><id>${BLOG}</id><link rel="self" type="application/atom+xml" href="${BLOG}atom.xml"/><link rel="alternate" type="text/html" href="${BLOG}"/><link rel="hub" href="${HUB}"/><updated>${new Date(posts[0] ? (posts[0].updated || posts[0].date) : Date.now()).toISOString()}</updated><author><name>Cedwyn editors</name><uri>${ORIGIN}/</uri></author><icon>${APEX}/favicon.ico</icon><logo>${DEFAULT_IMG}</logo>${entries}</feed>`;
 }
 function jsonFeed(posts) {
   return JSON.stringify({
     version: 'https://jsonfeed.org/version/1.1', title: SITE_TITLE, home_page_url: BLOG, feed_url: BLOG + 'feed.json', description: SITE_DESC,
-    icon: DEFAULT_IMG, favicon: ORIGIN + '/estate/favicon-32.png', language: 'en-GB', authors: [{ name: 'Cedwyn editors', url: ORIGIN + '/' }],
+    icon: DEFAULT_IMG, favicon: APEX + '/favicon.ico', language: 'en-GB', authors: [{ name: 'Cedwyn editors', url: ORIGIN + '/' }],
     hubs: [{ type: 'WebSub', url: HUB }],
     items: posts.map(p => ({ id: postUrl(p), url: postUrl(p), external_url: srcUrl(p), title: p.title, summary: p.summary, content_html: postHtml(p),
       content_text: (p.body || []).join('\n\n') + '\n\nRead the record on Cedwyn: ' + srcUrl(p), image: postImage(p), banner_image: postImage(p),
@@ -121,8 +124,8 @@ function newsSitemap(posts) {
 const DISCOVERY = `<link rel="alternate" type="application/rss+xml" title="Cedwyn blog (RSS)" href="/blog/rss.xml"><link rel="alternate" type="application/atom+xml" title="Cedwyn blog (Atom)" href="/blog/atom.xml"><link rel="alternate" type="application/feed+json" title="Cedwyn blog (JSON Feed)" href="/blog/feed.json">`;
 function card(p, used) {
   const [img, art] = farmArt(p, used);
-  const src = img.startsWith('http') ? img.replace(ORIGIN, '') : img;
-  const alt = art ? `${art}, a painting of Great House Farm from the Garden Gallery` : '';
+  const src = img.startsWith('http') ? apexImg(img) : APEX_IMG + img;
+  const alt = art ? `${art}, a painting of Great House Farm from the Garden Gallery` : p.title;
   return `<article class="bl-card"><a href="/blog/p/${esc(p.slug)}/"><img loading="lazy" src="${esc(src)}" alt="${esc(alt)}"><h2>${esc(p.title)}</h2></a><p>${esc(p.summary)}</p><time datetime="${esc(p.date)}">${new Date(p.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' })}</time></article>`;
 }
 // Weekly digest signup (Sion 18:41 GMT 1 Nov 2026: weekly digest of the blog, Garden Gallery art at every opportunity). Posts to the
@@ -130,16 +133,16 @@ function card(p, used) {
 const DIGEST_ART = [['/nft-art/art/nfa-0014-v0.0.2-t.webp', 'The Yard Gate in June'], ['/nft-art/art/nfa-0122-v0.0.2-t.webp', 'The Gabled Porch'], ['/nft-art/art/nfa-0060-v0.0.2-t.webp', 'The Fireside Corner'], ['/nft-art/art/nfa-0115-v0.0.2-t.webp', 'The Bend by the Cottages']];
 function digestBox(src) {
   const a = DIGEST_ART[Math.floor(Date.now() / 864e5) % DIGEST_ART.length];
-  return `<section class="bl-digest" id="digest" data-cw-noclamp><a href="/nft-art/" class="bl-dg-art"><img src="${a[0]}" alt="${esc(a[1])}, a painting from the Garden Gallery" width="96" height="96" loading="lazy"></a><div class="bl-dg-body"><h2>The weekly digest</h2><p>Every post from the week in one email, with paintings from the Garden Gallery. Free, and you can unsubscribe any time.</p><form method="post" action="/api/list/subscribe" novalidate><label for="dg-em-${src}" class="bl-vh">Email</label><input id="dg-em-${src}" type="email" name="email" autocomplete="email" inputmode="email" required placeholder="you@example.com"><span class="bl-hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span><input type="hidden" name="topic" value="digest"><input type="hidden" name="lang" value="en"><input type="hidden" name="source" value="/blog/${src}"><button type="submit">Sign me up</button></form><p class="bl-pv">We email you once to confirm. <a href="/dartboard/legal/">Privacy notice</a></p></div></section>`;
+  return `<section class="bl-digest" id="digest" data-cw-noclamp><a href="/nft-art/" class="bl-dg-art"><img src="${APEX}${a[0]}" alt="${esc(a[1])}, a painting from the Garden Gallery" width="96" height="96" loading="lazy"></a><div class="bl-dg-body"><h2>The weekly digest</h2><p>Every post from the week in one email, with paintings from the Garden Gallery. Free, and you can unsubscribe any time.</p><form method="post" action="${APEX}/api/list/subscribe" novalidate><label for="dg-em-${src}" class="bl-vh">Email</label><input id="dg-em-${src}" type="email" name="email" autocomplete="email" inputmode="email" required placeholder="you@example.com"><span class="bl-hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></span><input type="hidden" name="topic" value="digest"><input type="hidden" name="lang" value="en"><input type="hidden" name="source" value="/blog/${src}"><button type="submit">Sign me up</button></form><p class="bl-pv">We email you once to confirm. <a href="${APEX}/dartboard/legal/">Privacy notice</a></p></div></section>`;
 }
-function indexMain(posts) { return `<h1>Blog</h1>${digestBox('index')}<div class="bl-list">${(() => { const used = new Set(); return posts.map(p => card(p, used)).join(''); })()}</div><p class="bl-cta" data-cw-noclamp><a href="/ebooks/?utm_source=blog&utm_medium=post&utm_campaign=cta">E-books from the records · first editions free →</a></p><p class="bl-feeds"><a href="/blog/rss.xml">RSS</a> · <a href="/blog/atom.xml">Atom</a> · <a href="/blog/feed.json">JSON Feed</a></p>`; }
+function indexMain(posts) { return `${digestBox('index')}<div class="bl-list">${(() => { const used = new Set(); return posts.map(p => card(p, used)).join(''); })()}</div><p class="bl-cta" data-cw-noclamp><a href="${APEX}/ebooks/?utm_source=blog&utm_medium=post&utm_campaign=cta">E-books from the records · first editions free →</a></p><p class="bl-feeds"><a href="/blog/rss.xml">RSS</a> · <a href="/blog/atom.xml">Atom</a> · <a href="/blog/feed.json">JSON Feed</a></p>`; }
 function postMain(p) {
-  return `<article class="bl-post"><p class="bl-date"><time datetime="${esc(p.date)}">${new Date(p.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' })}</time></p><h1>${esc(p.title)}</h1><img src="${esc(postImage(p).replace(ORIGIN, ''))}" alt="${esc(farmArt(p)[1] ? farmArt(p)[1] + ', a painting of Great House Farm from the Garden Gallery' : '')}"><p class="bl-sum">${esc(p.summary)}</p>${postHtml(p).replace(/https:\/\/cedwyn\.bucklerfamily\.estate(?=\/)/g, '')}${digestBox('post')}<p class="bl-cta" data-cw-noclamp><a href="/ebooks/?utm_source=blog&utm_medium=post&utm_campaign=cta">E-books from the records · first editions free →</a></p><p class="bl-back"><a href="/blog/">← Blog</a></p></article>`;
+  return `<article class="bl-post"><p class="bl-date"><time datetime="${esc(p.date)}">${new Date(p.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' })}</time></p><img src="${esc(postImage(p))}" alt="${esc(farmArt(p)[1] ? farmArt(p)[1] + ', a painting of Great House Farm from the Garden Gallery' : p.title)}"><div class="bl-body">${postHtml(p).replace(/https:\/\/cedwyn\.bucklerfamily\.estate(?=\/)/g, '')}</div>${digestBox('post')}<p class="bl-cta" data-cw-noclamp><a href="${APEX}/ebooks/?utm_source=blog&utm_medium=post&utm_campaign=cta">E-books from the records · first editions free →</a></p><p class="bl-back"><a href="/blog/">← Blog</a></p></article>`;
 }
 // Share cards site-wide (30 Oct 2026): every share preview reads 'Williams-Bucklers, Ty Mawr, Cedwyn – <webapp>' with the webapp's card
 const SHARE_SITE = 'Williams-Bucklers, Ty Mawr, Cedwyn';
 const SHARE_TITLE = 'Williams-Bucklers, Ty Mawr, Cedwyn – Blog';
-const SHARE_IMG = 'https://cedwyn.bucklerfamily.estate/_cedwyn/og/share-blog-c584deb6.jpg';
+const SHARE_IMG = 'https://bucklerfamily.estate/_cedwyn/og/share-blog-c584deb6.jpg';
 function head(meta) {
   const ld = meta.ld ? `<script type="application/ld+json">${JSON.stringify(meta.ld).replace(/</g, '\\u003c')}</script>` : '';
   const img = meta.image || SHARE_IMG;   // posts: post image or default image, like JSON-LD and the render image
@@ -147,30 +150,27 @@ function head(meta) {
   const imgDim = img === SHARE_IMG ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : '';
   return `<title>${esc(meta.title)}</title><meta name="description" content="${esc(meta.desc)}"><link rel="canonical" href="${esc(meta.url)}"><meta property="og:type" content="${meta.ld ? 'article' : 'website'}"><meta property="og:title" content="${SHARE_TITLE}"><meta property="og:site_name" content="${SHARE_SITE}"><meta property="og:description" content="${esc(meta.desc)}"><meta property="og:url" content="${esc(meta.url)}"><meta property="og:image" content="${img}"><meta property="og:image:type" content="${imgType}">${imgDim}<meta property="og:image:alt" content="${SHARE_TITLE}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${SHARE_TITLE}"><meta name="twitter:description" content="${esc(meta.desc)}"><meta name="twitter:image" content="${img}">${DISCOVERY}${ld}`;
 }
-const CSS = `.bl-digest{display:flex;gap:14px;align-items:flex-start;margin:1.2em 0 1.6em;padding:14px;border:1px solid #ffffff33;border-radius:12px;background:#ffffff0d}.bl-dg-art img{display:block;width:96px;height:96px;max-height:none;border-radius:8px;object-fit:cover}.bl-dg-body{flex:1;min-width:0}.bl-digest h2{font-size:1.1rem;margin:0 0 4px}.bl-digest p{margin:0 0 8px;line-height:1.45}.bl-digest form{display:flex;flex-wrap:wrap;gap:8px}.bl-digest input[type=email]{flex:1 1 180px;min-width:0;padding:10px 12px;border-radius:8px;border:1px solid #ffffff55;background:#ffffff14;color:inherit;font:inherit}.bl-digest button{padding:10px 16px;border-radius:8px;border:0;background:#d9cfae;color:#14141c;font:inherit;font-weight:700;cursor:pointer}.bl-pv{font-size:.8rem;opacity:.75;margin-top:6px!important}.bl-vh,.bl-hp{position:absolute!important;left:-5000px!important;width:1px;height:1px;overflow:hidden}@media (max-width:420px){.bl-digest{flex-direction:column}.bl-dg-art img{width:100%;height:auto;max-height:180px}}.bl-cta{margin:1.4em 0;padding:12px 14px;border:1px solid #ffffff33;border-radius:10px}.bl-cta a{font-weight:600}.bl-wrap{max-width:760px;margin:0 auto;padding:16px}.bl-wrap h1{font-size:clamp(1.6rem,6vw,2.4rem);line-height:1.15;margin:.4em 0}.bl-list{display:grid;gap:18px}.bl-card{border:1px solid #ffffff22;border-radius:10px;overflow:hidden;padding-bottom:10px}.bl-card a{color:inherit;text-decoration:none}.bl-card img,.bl-post img{width:100%;max-height:300px;object-fit:cover;display:block}.bl-card h2{font-size:1.15rem;margin:10px 12px 4px}.bl-card p,.bl-card time{margin:4px 12px;display:block}.bl-card time,.bl-date{opacity:.7;font-size:.85rem}.bl-post p{line-height:1.6}.bl-sum{font-weight:600}.bl-feeds{margin-top:24px;opacity:.8;font-size:.9rem}.bl-wrap a{overflow-wrap:anywhere}`;
-function plainPage(meta, main) {
-  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#14141c">${head(meta)}<style>:root{color-scheme:dark;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;background:#14141c;color:#f1f1f7}body{margin:0}a{color:#9fc2ff}.bl-top{padding:12px 16px;border-bottom:1px solid #ffffff1a}.bl-top a{color:#f1f1f7;text-decoration:none;font-weight:600}${CSS}</style></head><body><header class="bl-top"><a href="/">Cedwyn</a></header><main class="bl-wrap" id="blog-main">${main}</main></body></html>`;
+const CSS = `.bl-digest{display:flex;gap:14px;align-items:flex-start;margin:1.2em 0 1.6em;padding:14px;border:1px solid #ffffff33;border-radius:12px;background:#ffffff0d}.bl-dg-art img{display:block;width:96px;height:96px;max-height:none;border-radius:8px;object-fit:cover}.bl-dg-body{flex:1;min-width:0}.bl-digest h2{font-size:1.1rem;margin:0 0 4px}.bl-digest p{margin:0 0 8px;line-height:1.45}.bl-digest form{display:flex;flex-wrap:wrap;gap:8px}.bl-digest input[type=email]{flex:1 1 180px;min-width:0;padding:10px 12px;border-radius:8px;border:1px solid #ffffff55;background:#ffffff14;color:inherit;font:inherit}.bl-digest button{padding:10px 16px;border-radius:8px;border:0;background:#d9cfae;color:#14141c;font:inherit;font-weight:700;cursor:pointer}.bl-pv{font-size:.8rem;opacity:.75;margin-top:6px!important}.bl-vh,.bl-hp{position:absolute!important;left:-5000px!important;width:1px;height:1px;overflow:hidden}@media (max-width:420px){.bl-digest{flex-direction:column}.bl-dg-art img{width:100%;height:auto;max-height:180px}}.bl-cta{margin:1.4em 0;padding:12px 14px;border:1px solid #ffffff33;border-radius:10px}.bl-cta a{font-weight:600}.bl-main{max-width:760px;margin:0 auto;padding:8px 0 24px}.bl-main h1{font-size:clamp(1.6rem,6vw,2.4rem);line-height:1.15;margin:.4em 0}.bl-list{display:grid;gap:18px}.bl-card{border:1px solid #ffffff22;border-radius:10px;overflow:hidden;padding-bottom:10px}.bl-card a{color:inherit;text-decoration:none}.bl-card img,.bl-post img{width:100%;max-height:300px;object-fit:cover;display:block}.bl-card h2{font-size:1.15rem;margin:10px 12px 4px}.bl-card p,.bl-card time{margin:4px 12px;display:block}.bl-card time,.bl-date{opacity:.7;font-size:.85rem}.bl-post p{line-height:1.6}.bl-sum{font-weight:600}.bl-feeds{margin-top:24px;opacity:.8;font-size:.9rem}.bl-main a{overflow-wrap:anywhere}`;
+const FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23141812'/%3E%3Cpath d='M12 40 L32 16 L52 40 Z' fill='%23d8b45a'/%3E%3Crect x='22' y='38' width='20' height='12' fill='%23f2efe4'/%3E%3C/svg%3E";
+const GAUGE_CSS = '.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}.gauge{background:var(--panel,#0d0d0d);border:1px solid var(--line,rgba(255,255,255,.16));border-radius:14px;padding:16px;text-align:left;color:var(--ink,#fff)}.gauge .n{display:block;font-size:38px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.gauge .q{color:var(--muted,#a3a3a3);margin-top:6px;font-size:14px}.gauge .bar{display:block;height:8px;background:#0b100c;border-radius:99px;margin-top:10px;overflow:hidden;padding:0;border:0}.gauge .bar i{display:block;height:100%;background:#d8b45a}.gauge .bar i.info{background:#8fb8d8}';
+function fixLinks(html) { return html.replace(/\b(href|src)="\/(?!\/)(?!blog(?:\/|"|#|\?))/g, '$1="' + APEX + '/'); }
+const SLOTNAV_FIXED = fixLinks(SLOTNAV), GHF_FIXED = fixLinks(GHF_FOOT), TAIL_FIXED = fixLinks(TAIL_HTML);
+const SITE_BAR = '<div class="bar"><a href="' + APEX + '/">Cedwyn Estate</a><span class="stop">36 of 59</span><nav><a href="' + APEX + '/whattheydontsay/">&lsaquo; previous</a><a href="' + APEX + '/hubspot/">next &rsaquo;</a><a href="/blog/">Home</a></nav></div>';
+function gauges(posts) {
+  const n = posts.length, first = posts[0] || { date: new Date().toISOString() };
+  const year = String(first.date).slice(0, 4);
+  const inYear = posts.filter(p => String(p.date).slice(0, 4) === year).length;
+  const pct = n ? Math.max(6, Math.round(inYear / n * 100)) : 6;
+  const day = new Date(first.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' });
+  return '<section class="gauges" aria-label="Blog at a glance"><div class="gauge"><span class="n">' + n + '</span><div class="q">posts in the feed</div><div class="bar"><i style="width:100%"></i></div></div><div class="gauge"><span class="n">' + inYear + '</span><div class="q">posted in ' + year + '</div><div class="bar"><i class="info" style="width:' + pct + '%"></i></div></div><div class="gauge"><span class="n">' + day + '</span><div class="q">date of the newest post</div><div class="bar"><i style="width:100%"></i></div></div><div class="gauge"><span class="n">3</span><div class="q">feeds: RSS · Atom · JSON Feed</div><div class="bar"><i style="width:100%"></i></div></div></section>';
 }
-async function render(meta, main) {
-  try {
-    const r = await fetch(BLOG + '?shell=1', { cf: { cacheTtl: 300, cacheEverything: true } });
-    if (r.ok && (r.headers.get('content-type') || '').includes('text/html')) {
-      const txt = await r.text();
-      if (txt.includes('id="blog-main"')) {
-        const res = new HTMLRewriter()
-          .on('title', { element(e) { e.remove(); } })
-          .on('meta[name="description"],link[rel="canonical"],meta[property^="og:"],meta[name^="twitter:"]', { element(e) { e.remove(); } })
-          .on('head', { element(e) { e.append(head(meta) + `<style>${CSS}</style>`, { html: true }); } })
-          .on('#blog-main', { element(e) { e.setInnerContent(main, { html: true }); } })
-          .on('link[href="blog.css"]', { element(e) { e.setAttribute('href', '/blog/blog.css'); } })
-          .transform(new Response(txt, { headers: { 'content-type': 'text/html; charset=utf-8' } }));
-        return new Response(res.body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
-      }
-    }
-  } catch (e) { }
-  return new Response(plainPage(meta, main), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+function page(meta, main, opts) {
+  opts = opts || {};
+  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000"><script src="${APEX}/_cedwyn/runtime.js?v=18" data-theme="blog"></script>${head(meta)}<link rel="icon" href="${FAVICON}"><style>${BASE_CSS}${GAUGE_CSS}${CSS}</style><script src="${APEX}/_cedwyn/agent-tools.js" defer data-agent-footer="webmcp"></script><script src="${APEX}/_cedwyn/clamp.js?v=4" defer></script><script src="${APEX}/_cedwyn/wiki.js?v=1" defer></script><script src="${APEX}/_cedwyn/glossary-modal.js?v=1.0.0" defer></script><script src="${APEX}/_cedwyn/ghf/ghf-boot.js?v=2.1.31"></script></head><body>${SLOTNAV_FIXED}<div class="wrap">${SITE_BAR}<header class="head"><p class="kick">${esc(opts.kick || 'The record, week by week')}</p><h1>${esc(opts.h1 || 'Blog')}</h1><p class="lede">${esc(opts.lede || SITE_DESC)}</p></header>${opts.gauges || ''}<main id="blog-main" class="bl-main">${main}</main><footer class="foot"><p>Cedwyn · Great House Farm (Tŷ Mawr), Llandough</p><p><a href="${APEX}/ebooks/">E-books</a> · <a href="${APEX}/subscribe/">New records by email</a></p></footer></div>${GHF_FIXED}${TAIL_FIXED}</body></html>`;
 }
-
+function render(meta, main, opts) {
+  return new Response(page(meta, main, opts), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' } });
+}
 // ---------- auto-post
 function pageText(html) {
   let s = html.replace(/<(script|style|noscript|svg|template)[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ');
@@ -313,16 +313,16 @@ export default {
     if ((path === '/blog/' || path === '/blog' || path === '/blog/index.html') && !u.searchParams.has('shell')) {
       if (path !== '/blog/') return Response.redirect(BLOG, 301);
       const posts = await allPosts(env);
-      return render({ title: 'Blog · Cedwyn', desc: SITE_DESC, url: BLOG, image: SHARE_IMG }, indexMain(posts));
+      return render({ title: 'Blog · Cedwyn', desc: SITE_DESC, url: BLOG, image: SHARE_IMG }, indexMain(posts), { gauges: gauges(posts) });
     }
     const m = path.match(/^\/blog\/p\/([a-z0-9-]+)\/?$/);
     if (m) {
       const posts = await allPosts(env); const p = posts.find(x => x.slug === m[1]);
       if (!p) return fetch(req);
       if (!path.endsWith('/')) return Response.redirect(postUrl(p), 301);
-      const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, description: p.summary, image: [p.image || DEFAULT_IMG], datePublished: p.date, dateModified: p.updated || p.date,
-        mainEntityOfPage: postUrl(p), isBasedOn: srcUrl(p), author: { '@type': 'Organization', name: 'Cedwyn editors', url: ORIGIN + '/' }, publisher: { '@type': 'Organization', name: 'Cedwyn', logo: { '@type': 'ImageObject', url: ORIGIN + '/dartboard/brand/cedwyn-tent-icon-256.webp' } } };
-      return render({ title: p.title + ' · Cedwyn', desc: p.summary, url: postUrl(p), image: p.image || DEFAULT_IMG, ld }, postMain(p));
+      const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, description: p.summary, image: [postImage(p)], datePublished: p.date, dateModified: p.updated || p.date,
+        mainEntityOfPage: postUrl(p), isBasedOn: srcUrl(p), author: { '@type': 'Organization', name: 'Cedwyn editors', url: ORIGIN + '/' }, publisher: { '@type': 'Organization', name: 'Cedwyn', logo: { '@type': 'ImageObject', url: APEX + '/favicon.ico' } } };
+      return render({ title: p.title + ' · Cedwyn', desc: p.summary, url: postUrl(p), image: postImage(p), ld }, postMain(p), { kick: 'Blog · ' + new Date(p.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/London' }), h1: p.title, lede: p.summary });
     }
     return fetch(req);
   },

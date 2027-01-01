@@ -1,3 +1,14 @@
-// Render the PR #27 worker output to static files for the non-production Pages preview.
-// Usage: node tools/render_preview.mjs
-import fs from 'node:fs';–×÷'B7'—Fòg&öÒvæöFS¦7'—Fòs° ¦6öç7BFFÒg2ç&VDf–ÆU7–æ2‚wv÷&¶W"öFFæ§2rÂwWFc‚r’ç&WÆ6R‚õæW‡÷'BövÒÂrr“°¦6öç7B6†VÆÂÒg2ç&VDf–ÆU7–æ2‚wv÷&¶W"÷6†VÆÂæ§2rÂwWFc‚r’ç&WÆ6R‚õæW‡÷'B6öç7BövÒÂv6öç7Br“°¦6öç7B–G‚Òg2ç&VDf–ÆU7–æ2‚wv÷&¶W"ö–æFW‚æ§2rÂwWFc‚r’ç&WÆ6R‚õæ–×÷'Bâ¢RövÒÂrr“°¦6öç7B÷WBÒvVF—G2÷##r×&Wf–Wrs°¦g2ç&Õ7–æ2†÷WBÂ²&V7W'6—fS¢G'VRÂf÷&6S¢G'VRÒ“°¦6öç7Bf–ÆW2Ò°¢²rö&ÆöròrÂv–æFW‚æ‡FÖÂuÒÀ¢²rö&ÆöröfVVBæ§6öârÂvfVVBæ§6öâuÒÀ¢²rö&Æör÷óƒ#B×F†RÖf—'7B×&V6÷&B×F†BÖæÖW2×F†RÖ†÷W6RòrÂwóƒ#B×F†RÖf—'7B×&V6÷&B×F†BÖæÖW2×F†RÖ†÷W6Rö–æFW‚æ‡FÖÂuÒÀ¥Ó°¦f÷"†6öç7B²ÂeÒöbf–ÆW2’g2æÖ¶F—%7–æ2†÷WB²ròr²bç7Æ—B‚ròr’ç6Æ–6RƒÂÓ’æ¦ö–â‚ròr’Â²&V7W'6—fS¢G'VRÒ“°¦6öç7B'VæFÆRÒö'VæFÆUòG´FFRææ÷r‚—ÒæÖ§6°¦g2çw&—FTf–ÆU7–æ2†'VæFÆRÂFF²uÆâr²6†VÆÂ²uÆâr²–G‚“°§G'’°¢6öç7B²FVfVÇC¢v÷&¶W"ÒÒv—B–×÷'B‚râòââòr²'VæFÆR“°¢f÷"†6öç7B·ÂeÒöbf–ÆW2’°¢6öç7B"Òv—Bv÷&¶W"æfWF6‚†æWr&WVW7B‚v‡GG3¢òö6VGw–âÓ#sBçvW2æFWbr²’Â·ÒÂ²v—EVçF–Â‚’·ÒÒ“°¢6öç7BFW‡BÒv—B"çFW‡B‚“°¢g2çw&—FTf–ÆU7–æ2†÷WB²ròr²bÂFW‡B“°¢6öç7B'VbÒ'VffW"æg&öÒ‡FW‡BÂwWFc‚r“°¢6öç6öÆRæÆör‡ÂsÓârÂ"ç7FGW2Â"æ†VFW'2ævWB‚v6öçFVçB×G—Rr’Âv'—FW2rÂ'VbæÆVæwF‚Âw6†3"rÂ7'—Fòæ7&VFT†6‚‚w6†#Sbr’çWFFR†'Vb’æF–vW7B‚v†W‚r’ç6Æ–6RƒÂ3"’“°¢Ğ§Òf–æÆÇ’°¢g2ç&Õ7–æ2†'VæFÆRÂ²f÷&6S¢G'VRÒ“°§Ğ
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+const data = fs.readFileSync('worker/data.js','utf8').replace(/^export /gm,'');
+const shell = fs.readFileSync('worker/shell.js','utf8').replace(/^export const /gm,'const ');
+const idx = fs.readFileSync('worker/index.js','utf8').replace(/^import .*$/gm,'');
+const out = 'audits/pr27-preview';
+fs.rmSync(out,{recursive:true,force:true});
+const files=[['/blog/','index.html'],['/blog/feed.json','feed.json'],['/blog/p/1824-the-first-record-that-names-the-house/','p/1824-the-first-record-that-names-the-house/index.html']];
+for(const [f0,f] of files){const d=out+'/'+f.split('/').slice(0,-1).join('/'); if(!fs.existsSync(d))fs.mkdirSync(d,{recursive:true});}
+const b='_b_'+Date.now()+'.mjs';
+fs.writeFileSync(b,data+'\n'+shell+'\n'+idx);
+const w=(await import('./../'+b)).default;
+for(const [p,f] of files){const r=await w.fetch(new Request('https://cedwyn-274.pages.dev'+p),{},{waitUntil(){}});const t=await r.text();fs.writeFileSync(out+'/'+f,t);console.log(p,r.status,r.headers.get('content-type'),Buffer.byteLength(t),crypto.createHash('sha256').update(t).digest('hex').slice(0,32));}
+fs.rmSync(b,{force:true});
