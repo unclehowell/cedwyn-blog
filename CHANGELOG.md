@@ -1,0 +1,10 @@
+# Changelog
+
+All notable changes to the Cedwyn blog worker.
+
+## 1.10.2 — 2027-01-01
+
+- Added an evidence-register fallback when the candidate pool is covered. The next uncovered `/research/evidence/` page is used. Pages for 1547, 1552 and FOI pages are excluded.
+- Added `looseJSON()` (v1.10.1) to recover title, summary and body when the model reply is not strict JSON. Posts that failed strict parsing are kept instead of held.
+- Post structured data and render image use the post image or the default image.
+- Kept the farm-card-image code from main.

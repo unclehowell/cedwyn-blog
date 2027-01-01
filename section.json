@@ -2,7 +2,7 @@
  "id": "blog",
  "title": "Blog",
  "db": null,
- "version": "1.0.0",
+ "version": "1.10.2",
  "worker": "cedwyn-blog",
  "created": "2026-10-27"
 }
