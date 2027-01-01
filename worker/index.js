@@ -142,7 +142,10 @@ const SHARE_TITLE = 'Williams-Bucklers, Ty Mawr, Cedwyn – Blog';
 const SHARE_IMG = 'https://cedwyn.bucklerfamily.estate/_cedwyn/og/share-blog-c584deb6.jpg';
 function head(meta) {
   const ld = meta.ld ? `<script type="application/ld+json">${JSON.stringify(meta.ld).replace(/</g, '\\u003c')}</script>` : '';
-  return `<title>${esc(meta.title)}</title><meta name="description" content="${esc(meta.desc)}"><link rel="canonical" href="${esc(meta.url)}"><meta property="og:type" content="${meta.ld ? 'article' : 'website'}"><meta property="og:title" content="${SHARE_TITLE}"><meta property="og:site_name" content="${SHARE_SITE}"><meta property="og:description" content="${esc(meta.desc)}"><meta property="og:url" content="${esc(meta.url)}"><meta property="og:image" content="${SHARE_IMG}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${SHARE_TITLE}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${SHARE_TITLE}"><meta name="twitter:description" content="${esc(meta.desc)}"><meta name="twitter:image" content="${SHARE_IMG}">${DISCOVERY}${ld}`;
+  const img = meta.image || SHARE_IMG;   // posts: post image or default image, like JSON-LD and the render image
+  const imgType = /\.png(\?|$)/i.test(img) ? 'image/png' : /\.webp(\?|$)/i.test(img) ? 'image/webp' : 'image/jpeg';
+  const imgDim = img === SHARE_IMG ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : '';
+  return `<title>${esc(meta.title)}</title><meta name="description" content="${esc(meta.desc)}"><link rel="canonical" href="${esc(meta.url)}"><meta property="og:type" content="${meta.ld ? 'article' : 'website'}"><meta property="og:title" content="${SHARE_TITLE}"><meta property="og:site_name" content="${SHARE_SITE}"><meta property="og:description" content="${esc(meta.desc)}"><meta property="og:url" content="${esc(meta.url)}"><meta property="og:image" content="${img}"><meta property="og:image:type" content="${imgType}">${imgDim}<meta property="og:image:alt" content="${SHARE_TITLE}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${SHARE_TITLE}"><meta name="twitter:description" content="${esc(meta.desc)}"><meta name="twitter:image" content="${img}">${DISCOVERY}${ld}`;
 }
 const CSS = `.bl-digest{display:flex;gap:14px;align-items:flex-start;margin:1.2em 0 1.6em;padding:14px;border:1px solid #ffffff33;border-radius:12px;background:#ffffff0d}.bl-dg-art img{display:block;width:96px;height:96px;max-height:none;border-radius:8px;object-fit:cover}.bl-dg-body{flex:1;min-width:0}.bl-digest h2{font-size:1.1rem;margin:0 0 4px}.bl-digest p{margin:0 0 8px;line-height:1.45}.bl-digest form{display:flex;flex-wrap:wrap;gap:8px}.bl-digest input[type=email]{flex:1 1 180px;min-width:0;padding:10px 12px;border-radius:8px;border:1px solid #ffffff55;background:#ffffff14;color:inherit;font:inherit}.bl-digest button{padding:10px 16px;border-radius:8px;border:0;background:#d9cfae;color:#14141c;font:inherit;font-weight:700;cursor:pointer}.bl-pv{font-size:.8rem;opacity:.75;margin-top:6px!important}.bl-vh,.bl-hp{position:absolute!important;left:-5000px!important;width:1px;height:1px;overflow:hidden}@media (max-width:420px){.bl-digest{flex-direction:column}.bl-dg-art img{width:100%;height:auto;max-height:180px}}.bl-cta{margin:1.4em 0;padding:12px 14px;border:1px solid #ffffff33;border-radius:10px}.bl-cta a{font-weight:600}.bl-wrap{max-width:760px;margin:0 auto;padding:16px}.bl-wrap h1{font-size:clamp(1.6rem,6vw,2.4rem);line-height:1.15;margin:.4em 0}.bl-list{display:grid;gap:18px}.bl-card{border:1px solid #ffffff22;border-radius:10px;overflow:hidden;padding-bottom:10px}.bl-card a{color:inherit;text-decoration:none}.bl-card img,.bl-post img{width:100%;max-height:300px;object-fit:cover;display:block}.bl-card h2{font-size:1.15rem;margin:10px 12px 4px}.bl-card p,.bl-card time{margin:4px 12px;display:block}.bl-card time,.bl-date{opacity:.7;font-size:.85rem}.bl-post p{line-height:1.6}.bl-sum{font-weight:600}.bl-feeds{margin-top:24px;opacity:.8;font-size:.9rem}.bl-wrap a{overflow-wrap:anywhere}`;
 function plainPage(meta, main) {
@@ -176,6 +179,18 @@ function pageText(html) {
   return s.trim();
 }
 function slugify(t) { return t.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70); }
+function looseJSON(raw) {   // v1.10.1: recover title/summary/body when the model reply is not strict JSON
+  const s = String(raw || ''); const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  const core = a >= 0 ? s.slice(a, b > a ? b + 1 : s.length) : s;
+  try { return JSON.parse(core); } catch (e) { }
+  const pick = k => { const m = core.match(new RegExp('"' + k + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"')); return m ? m[1].replace(/\"/g, '"') : ''; };
+  const title = pick('title'), summary = pick('summary');
+  const bm = core.match(/"body"\s*:\s*\[([\s\S]*)/);
+  let body = [];
+  if (bm) body = bm[1].replace(/\]\s*\}?\s*$/, '').split(/\n+|",\s*"/).map(x => x.trim().replace(/^[\s",\[]+|[\s",\]\}]+$/g, '').trim()).filter(x => x.length > 20);
+  if (!title || !body.length) throw new Error('not JSON');
+  return { title, summary, body };
+}
 async function draftFrom(env, cand) {
   const r = await fetch(ORIGIN + cand.path, { headers: { 'user-agent': 'cedwyn-blog/1.0' } });
   if (!r.ok) return { skip: 'page ' + r.status };
@@ -192,7 +207,7 @@ async function draftFrom(env, cand) {
   const out = await env.AI.run(MODEL, { messages: [{ role: 'system', content: sys }, { role: 'user', content: 'PAGE: ' + cand.title + '\nSOURCE:\n' + text }], max_tokens: 700, temperature: 0.2 });
   const resp = out && (out.response !== undefined ? out.response : out.result);
   const raw = typeof resp === 'object' && resp ? JSON.stringify(resp) : String(resp || '');
-  let j; try { j = typeof resp === 'object' && resp ? resp : JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch (e) { return { held: { cand, raw: raw.slice(0, 1500), why: ['model reply was not JSON'] } }; }
+  let j; try { j = typeof resp === 'object' && resp ? resp : looseJSON(raw); } catch (e) { return { held: { cand, raw: raw.slice(0, 1500), why: ['model reply was not JSON'] } }; }
   const body = Array.isArray(j.body) ? j.body.map(String).filter(Boolean).slice(0, 4) : [String(j.body || '')];
   const now = new Date().toISOString();
   const post = { slug: slugify(String(j.title || cand.title)) + '-' + now.slice(0, 10), title: String(j.title || '').slice(0, 90), summary: String(j.summary || '').slice(0, 240), body,
@@ -203,7 +218,7 @@ async function draftFrom(env, cand) {
       { role: 'assistant', content: JSON.stringify({ title: post.title, summary: post.summary, body: post.body }) },
       { role: 'user', content: 'These parts are not in SOURCE: ' + why.join('; ') + '. Rewrite using only sentences and words taken from SOURCE. JSON only.' }], max_tokens: 700, temperature: 0.1 });
     const r2 = out2 && (out2.response !== undefined ? out2.response : out2.result);
-    let j2 = null; try { j2 = typeof r2 === 'object' && r2 ? r2 : JSON.parse(String(r2).slice(String(r2).indexOf('{'), String(r2).lastIndexOf('}') + 1)); } catch (e) { }
+    let j2 = null; try { j2 = typeof r2 === 'object' && r2 ? r2 : looseJSON(r2); } catch (e) { }
     if (j2 && j2.title) {
       const p2 = { ...post, title: String(j2.title).slice(0, 90), summary: String(j2.summary || '').slice(0, 240), body: Array.isArray(j2.body) ? j2.body.map(String).filter(Boolean).slice(0, 4) : [String(j2.body || '')] };
       p2.slug = slugify(p2.title) + '-' + post.date.slice(0, 10);
@@ -237,6 +252,11 @@ async function autoPost(env, force) {
   let cands = CANDIDATES; try { const o = await env.BLOG.get('candidates'); if (o) cands = JSON.parse(o); } catch (e) { }
   const seedSrc = new Set(SEED.map(p => p.source));
   const order = [...cands.filter(c => !covered.includes(c.path) && !seedSrc.has(c.path)), ...cands.filter(c => !covered.includes(c.path) && seedSrc.has(c.path))];
+  if (!order.length) {   // v1.10.2: pool exhausted -> next uncovered evidence-record page from the register (no 1547/1552, no FOI pages)
+    try { const rr = await fetch(ORIGIN + '/research/evidence/', { headers: { 'user-agent': 'cedwyn-blog/1.0' } }); const hh = await rr.text();
+      const evs = [...new Set([...hh.matchAll(/href="(\/research\/evidence\/ev-[^"#?]+\/)/g)].map(m => m[1]))].filter(p => !covered.includes(p) && !/1547|1552|foi/i.test(p));
+      for (const p of evs.slice(0, 10)) order.push({ path: p, title: 'Evidence record ' + p.split('/')[3].slice(0, 7).toUpperCase() }); log.pool = 'evidence register'; } catch (e) { log.pool_error = String(e).slice(0, 120); }
+  }
   if (!order.length) { log.skip = 'every candidate page is covered'; await env.BLOG.put('log_last', JSON.stringify(log)); return log; }
   log.tries = [];
   for (const cand of order.slice(0, 3)) {
@@ -293,16 +313,16 @@ export default {
     if ((path === '/blog/' || path === '/blog' || path === '/blog/index.html') && !u.searchParams.has('shell')) {
       if (path !== '/blog/') return Response.redirect(BLOG, 301);
       const posts = await allPosts(env);
-      return render({ title: 'Blog · Cedwyn', desc: SITE_DESC, url: BLOG, image: DEFAULT_IMG }, indexMain(posts));
+      return render({ title: 'Blog · Cedwyn', desc: SITE_DESC, url: BLOG, image: SHARE_IMG }, indexMain(posts));
     }
     const m = path.match(/^\/blog\/p\/([a-z0-9-]+)\/?$/);
     if (m) {
       const posts = await allPosts(env); const p = posts.find(x => x.slug === m[1]);
       if (!p) return fetch(req);
       if (!path.endsWith('/')) return Response.redirect(postUrl(p), 301);
-      const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, description: p.summary, image: [postImage(p)], datePublished: p.date, dateModified: p.updated || p.date,
+      const ld = { '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, description: p.summary, image: [p.image || DEFAULT_IMG], datePublished: p.date, dateModified: p.updated || p.date,
         mainEntityOfPage: postUrl(p), isBasedOn: srcUrl(p), author: { '@type': 'Organization', name: 'Cedwyn editors', url: ORIGIN + '/' }, publisher: { '@type': 'Organization', name: 'Cedwyn', logo: { '@type': 'ImageObject', url: ORIGIN + '/dartboard/brand/cedwyn-tent-icon-256.webp' } } };
-      return render({ title: p.title + ' · Cedwyn', desc: p.summary, url: postUrl(p), image: postImage(p), ld }, postMain(p));
+      return render({ title: p.title + ' · Cedwyn', desc: p.summary, url: postUrl(p), image: p.image || DEFAULT_IMG, ld }, postMain(p));
     }
     return fetch(req);
   },
