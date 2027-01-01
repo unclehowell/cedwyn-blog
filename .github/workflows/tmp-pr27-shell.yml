@@ -1,0 +1,36 @@
+name: tmp-pr27-shell
+on:
+  push:
+    branches: [draft/worker-v1.10.2-replacement]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: "!contains(github.event.head_commit.message, 'remove temp')"
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: draft/worker-v1.10.2-replacement, fetch-depth: 1 }
+      - name: Fetch live production blog page for the standard chrome
+        run: curl -sS -m 30 https://cedwyn-274.pages.dev/blog/ -o /tmp/live.html
+      - name: Apply standard shell and image fixes
+        run: node tools/apply-blog-shell.mjs /tmp/live.html
+      - name: Check syntax and render preview artifacts
+        run: |
+          node --check worker/index.js
+          node --check worker/data.js
+          node --check worker/shell.js
+          node tools/render_preview.mjs
+          for f in audits/pr27-preview/index.html audits/pr27-preview/feed.json audits/pr27-preview/p/1824-the-first-record-that-names-the-house/index.html; do test -s "$f"; done
+          grep -q 'class="cw-slotnav"' audits/pr27-preview/index.html
+          grep -q 'id="blog-main"' audits/pr27-preview/index.html
+          grep -q 'ghf-agent-footer' audits/pr27-preview/index.html
+          grep -q 'class="gauges"' audits/pr27-preview/index.html
+      - name: Commit when changed
+        run: |
+          git add worker/index.js worker/data.js worker/shell.js audits/pr27-preview
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git -c user.name="Freebuff-blog" -c user.email="actions@users.noreply.github.com" commit -q -m "worker: standard bucklerfamily.estate shell, gauges, valid images; PR #27 preview artifacts"
+          git push origin HEAD:draft/worker-v1.10.2-replacement
